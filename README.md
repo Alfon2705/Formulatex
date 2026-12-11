@@ -2,7 +2,7 @@
 
 **Formulatex** es un puente de alta precisión entre la notación matemática analógica (manuscrita o impresa) y la tipografía digital profesional. Utilizando modelos avanzados de IA (Gemini/Vertex AI), la aplicación transforma imágenes estáticas de ecuaciones en código LaTeX limpio, editable y listo para publicar.
 
-🌐 **Despliegue:** [formulatex.vercel.app](https://formulatex.vercel.app/)
+🌐 **Despliegue:** [formuocr.vercel.app](https://formuocr.vercel.app/)
 
 ---
 
