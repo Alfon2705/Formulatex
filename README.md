@@ -2,7 +2,7 @@
 
 **De la foto de una ecuación a código LaTeX editable.** Subes (o pegas) una imagen de una fórmula manuscrita o impresa, la IA la transcribe a LaTeX y ves al instante la vista previa renderizada para comprobarla.
 
-🌐 **Demo:** [formulatex.vercel.app](https://formulatex.vercel.app)
+🌐 **Demo:** [formuocr.vercel.app](https://formuocr.vercel.app)
 
 ![CI](https://github.com/Alfon2705/Formulatex/actions/workflows/ci.yml/badge.svg)
 ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)

@@ -32,5 +32,8 @@
     "vite": "^6.2.0",
     "vitest": "^5.1.2"
   },
-  "description": "OCR matemático: convierte fotos de ecuaciones en código LaTeX con Gemini"
+  "description": "OCR matemático: convierte fotos de ecuaciones en código LaTeX con Gemini",
+  "engines": {
+    "node": "22.x"
+  }
 }
