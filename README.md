@@ -1,36 +1,134 @@
-# 🧪 Formulatex
+# Formulatex
 
-**Formulatex** es un puente de alta precisión entre la notación matemática analógica (manuscrita o impresa) y la tipografía digital profesional. Utilizando modelos avanzados de IA (Gemini/Vertex AI), la aplicación transforma imágenes estáticas de ecuaciones en código LaTeX limpio, editable y listo para publicar.
+**De la foto de una ecuación a código LaTeX editable.** Subes (o pegas) una imagen de una fórmula manuscrita o impresa, la IA la transcribe a LaTeX y ves al instante la vista previa renderizada para comprobarla.
 
-🌐 **Despliegue:** [formuocr.vercel.app](https://formuocr.vercel.app/)
+🌐 **Demo:** [formulatex.vercel.app](https://formulatex.vercel.app)
+
+![CI](https://github.com/Alfon2705/Formulatex/actions/workflows/ci.yml/badge.svg)
+![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 
 ---
 
-## ✨ Características Principales
+## Qué hace
 
-* **OCR Matemático con IA:** Potenciado por Gemini para reconocer estructuras complejas, matrices, integrales y símbolos griegos desde fotos o capturas.
-* **Previsualización en Tiempo Real:** Renderizado instantáneo del código LaTeX generado para verificar la precisión.
-* **Interfaz Minimalista:** Diseñada para la máxima productividad, optimizada para flujos de trabajo académicos.
-* **Arquitectura Moderna:** Construido con Vite y TypeScript para una experiencia de usuario ultra rápida.
+- **OCR matemático con Gemini:** reconoce matrices, integrales, sumatorios, letras griegas y estructuras anidadas a partir de fotos o capturas.
+- **Vista previa en tiempo real** con KaTeX y editor de texto para corregir el resultado.
+- **Copiar en el formato que necesites:** solo el código, en línea `$…$`, centrada `\[ … \]` o dentro de `equation`.
+- **Entrada cómoda:** subir archivo, arrastrar y soltar o pegar con `Ctrl+V`.
+- **Historial local** de las últimas 10 conversiones, guardado solo en tu navegador.
+- **Español e inglés**, detectado automáticamente.
 
-## 🚀 Tecnologías
+## Arquitectura
 
-* **Frontend:** React + Vite + TypeScript.
-* **IA:** Google Gemini API.
-* **Despliegue:** Vercel.
-* **Renderizado:** KaTeX.
+```mermaid
+flowchart LR
+    U[Navegador<br/>React + Vite] -- "imagen reducida<br/>(base64)" --> A["/api/ocr<br/>función serverless"]
+    A -- "imagen + prompt<br/>(clave en el servidor)" --> G[Gemini API]
+    G -- LaTeX --> A
+    A -- "{ latex }" --> U
+```
 
-## 🛠️ Instalación y Configuración Local
+La clave de Gemini **solo existe en el servidor**. El navegador nunca la recibe: únicamente envía la imagen a `/api/ocr` y recibe el LaTeX.
 
-Si deseas ejecutar Formulatex en tu entorno local, sigue estos pasos:
+### Endpoint
 
-### Requisitos previos
-* [Node.js](https://nodejs.org/) (v18 o superior)
-* Una clave de API de Google AI Studio.
+`POST /api/ocr`
 
-### Pasos
+```json
+{ "image": "<base64 sin prefijo>", "mimeType": "image/jpeg" }
+```
 
-1. **Clonar el repositorio:**
-   ```bash
-   git clone [https://github.com/Alfon2705/formulatex.git](https://github.com/Alfon2705/formulatex.git)
-   cd formulatex
+| Código | Significado |
+|---|---|
+| `200` | `{ "latex": "..." }` |
+| `400` | Cuerpo, base64 o imagen no válidos |
+| `413` | Imagen demasiado grande (límite ≈ 3 MB) |
+| `415` | Tipo no admitido (solo PNG, JPEG y WebP) |
+| `429` | Demasiadas peticiones (cabecera `Retry-After`) |
+| `502` | Falló el servicio de reconocimiento |
+| `500` | Servidor sin configurar |
+
+## Seguridad
+
+Este proyecto nació como una app de Google AI Studio que llamaba a Gemini **desde el navegador**, con la clave inyectada en el JavaScript en tiempo de compilación. Eso la dejaba visible para cualquier visitante. Se rediseñó así:
+
+- **La clave vive solo como variable de entorno del servidor** (`GEMINI_API_KEY`). No hay `define` en Vite ni variables con prefijo `VITE_`.
+- **Validación estricta de la entrada:** lista cerrada de tipos MIME, límite de tamaño, base64 bien formado y comprobación de la firma binaria (un JPEG no puede hacerse pasar por PNG ni un HTML por imagen).
+- **Límite de peticiones por IP** (10 por minuto por defecto, configurable).
+- **Errores genéricos hacia el cliente:** los detalles del proveedor solo se registran en el servidor.
+- **Prompt resistente a inyección:** el texto que aparezca dentro de la imagen se trata como contenido a transcribir, nunca como instrucciones.
+- **La imagen se reduce y se recodifica en el navegador** antes de enviarla, lo que además elimina los metadatos EXIF (ubicación, dispositivo).
+- **CI que vigila el bundle:** el pipeline falla si el JavaScript generado contiene `GEMINI_API_KEY` o algo con forma de clave de Google.
+
+**Límites conocidos.** El limitador está en memoria, y en serverless cada instancia tiene la suya, así que frena abusos simples pero no es un tope global. La defensa real es poner una **cuota diaria a la clave** en Google AI Studio / Cloud. Si encuentras un fallo de seguridad, mira [SECURITY.md](SECURITY.md).
+
+## Privacidad
+
+La imagen se envía a la API de Google Gemini para reconocerla. Formulatex no la guarda en ningún sitio. No subas documentos confidenciales. Revisa las condiciones de la API de Gemini para saber cómo trata Google los datos según el tipo de cuenta y de clave.
+
+## Ejecutarlo en local
+
+Requisitos: Node.js 20 o superior y una clave de [Google AI Studio](https://aistudio.google.com/apikey).
+
+```bash
+git clone https://github.com/Alfon2705/Formulatex.git
+cd Formulatex
+npm install
+cp .env.example .env      # y pon tu GEMINI_API_KEY dentro
+npm run dev               # http://localhost:3000
+```
+
+El servidor de desarrollo sirve `/api/ocr` con el mismo código que la función de producción. La clave se lee de `.env` y se queda en el proceso del servidor.
+
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo con `/api/ocr` incluido |
+| `npm test` | Tests (Vitest) |
+| `npm run lint` | Comprobación de tipos en modo estricto |
+| `npm run build` | Compilación de producción en `dist/` |
+
+## Desplegar en Vercel
+
+1. Importa el repositorio en Vercel (detecta Vite y la carpeta `api/` automáticamente).
+2. En **Settings → Environment Variables** añade `GEMINI_API_KEY` con tu clave.
+3. En Google AI Studio / Cloud pon una **cuota máxima** a esa clave.
+4. Despliega. Si rotas la clave, actualiza la variable y vuelve a desplegar.
+
+## Estructura
+
+```
+api/ocr.ts        Función serverless (adaptador fino para Vercel)
+lib/ocr.ts        Núcleo del backend: validación, límite, llamada a Gemini
+lib/ocr.test.ts   Tests del backend
+src/App.tsx       Interfaz
+src/image.ts      Reducción y recodificación de la imagen en el navegador
+src/latex.ts      Formatos de copia
+src/i18n.ts       Textos en español e inglés
+```
+
+## Calidad
+
+- TypeScript en modo `strict`.
+- 20 tests sobre validación, limitador, limpieza de la salida del modelo y gestión de errores. El modelo se simula, así que los tests no gastan cuota.
+- GitHub Actions: tipos, tests, build y comprobación de secretos en el bundle en cada push y pull request.
+
+## Limitaciones
+
+- La IA puede equivocarse, sobre todo con letra manuscrita difícil. Por eso existe la vista previa: compara siempre el resultado con la imagen.
+- Transcribe una fórmula por imagen.
+
+## Hoja de ruta
+
+- [ ] Varias fórmulas en una misma imagen
+- [ ] Recorte de la zona de la imagen antes de enviar
+- [ ] Capturas y GIF de demostración en este README
+- [ ] Tope global de uso con almacenamiento compartido (por ejemplo, Redis)
+
+## Origen
+
+Proyecto iniciado a partir de la plantilla de Google AI Studio y rediseñado después: backend propio, seguridad de la clave, validación, tests, CI e interfaz bilingüe.
+
+## Licencia
+
+[MIT](LICENSE)
