@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tipos
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          # Clave de prueba: si algo la inyectara en el bundle, el paso siguiente fallaría.
+          GEMINI_API_KEY: AIzaSyCI_CLAVE_FALSA_SOLO_PARA_COMPROBAR_FUGAS
+
+      - name: El bundle no debe contener claves
+        run: |
+          if grep -rIlE "GEMINI_API_KEY|AIza[0-9A-Za-z_-]{10,}" dist; then
+            echo "::error::Se ha encontrado una clave (o su nombre) en el bundle del navegador"
+            exit 1
+          fi
+          echo "OK: el bundle no contiene claves"
